@@ -90,7 +90,7 @@ What is **not** implemented: no supervisor restores the host when IHRA is next l
 
 ### Threat 3: Host Resource Starvation (OOM / Thrashing)
 * **Threat:** Parallel compiler bursts or heavy vector benchmarks exhaust physical memory, triggering kernel thrashing and freezing the host desktop.
-* **Mitigation:** The `ExecutionOwner` polls memory before dispatching tasks. If available memory is less than $1.5\text{ GB}$ and Swap is above $80\%$, execution is queued or aborted with `RESOURCE_PRESSURE_ABORT`. **Status:** not implemented; no sensor polling exists.
+* **Mitigation:** The `ExecutionOwner` polls memory before dispatching tasks. If available memory is less than $1.5\text{ GB}$ or swap is above $80\%$, execution is aborted with `RESOURCE_PRESSURE_ABORT`. **Status:** implemented in `core/resource_guard.py` (read-only `/proc/meminfo` observation, thresholds `MIN_AVAILABLE_BYTES = 1.5 GiB` and `MAX_SWAP_USED_FRACTION = 0.80`). The synthetic campaign runner checks pressure before every sample and aborts fail-closed — including when the observation itself fails — leaving sealed rollback evidence. Tier-1 does not run heavy workloads and is not gated on this. Tests: `tests/test_resource_guard.py`, AF-10 cases in `tests/test_synthetic_experiment.py`.
 
 ---
 
