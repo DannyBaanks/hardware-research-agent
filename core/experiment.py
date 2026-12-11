@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 from .authorization import AuthorizationDenied, AuthorizationExpired, PlanAuthorization
+from .resource_guard import observe_memory_pressure
 from .executor import (
     SandboxUnavailableError,
     SyntheticWorkloadExecutor,
@@ -673,6 +674,17 @@ class SyntheticExperimentRunner:
                     break
                 if current_sandbox_binaries != sandbox_binaries:
                     reason = "SANDBOX_BINARY_INTEGRITY_FAILURE"
+                    break
+                # AF-10: abort before spending a sample on a host under memory
+                # pressure. Read-only observation; failure to read is an abort,
+                # not a skip (fail-closed).
+                try:
+                    pressure = observe_memory_pressure()
+                except (OSError, ValueError) as exc:
+                    reason = f"RESOURCE_PRESSURE_ABORT: memory observation failed: {exc}"
+                    break
+                if pressure.status == "PRESSURE":
+                    reason = pressure.reason
                     break
                 sample_started_at = self._utc_now()
                 store.write_json(

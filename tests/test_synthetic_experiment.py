@@ -15,6 +15,7 @@ from core.experiment import (
 )
 from core.executor import SandboxUnavailableError, SyntheticWorkloadExecutor, WorkloadReceipt
 from core.planning import SyntheticExperimentProposal
+from core.resource_guard import observe_memory_pressure
 
 from tests.fake_host import MEMFD_SEALS_AVAILABLE, hermetic_contract, skip_or_fail
 from tests.tty_test_utils import authorize_in_pty
@@ -557,6 +558,66 @@ class TestSyntheticExperimentRunner(unittest.TestCase):
         self.assertIn("sample-01.interrupted.json", files)
         campaign = json.loads(files["campaign.json"].read_text())
         self.assertNotEqual(campaign["status"], "COMPLETED")
+
+    def _patch_meminfo(self, fields):
+        """Patches the AF-10 guard to read a synthetic meminfo."""
+        lines = [f"{key}: {value} kB" for key, value in fields.items()]
+        fake = self.temp_path / "meminfo"
+        fake.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return patch(
+            "core.experiment.observe_memory_pressure",
+            return_value=observe_memory_pressure(fake),
+        )
+
+    def test_af10_memory_pressure_aborts_before_first_sample(self):
+        executor = FakeExecutor([self._receipt() for _ in range(5)])
+        with self._patch_meminfo({"MemAvailable": 1000, "SwapTotal": 0, "SwapFree": 0}):
+            result = self._run(executor)
+        self.assertEqual(result.status, "ABORTED")
+        self.assertEqual(result.verdict, "REFUTED")
+        self.assertIn("RESOURCE_PRESSURE_ABORT", result.reason)
+        self.assertEqual(executor.calls, 0)
+        files = self._campaign_files(result)
+        campaign = json.loads(files["campaign.json"].read_text())
+        self.assertEqual(campaign["samples_completed"], 0)
+        self.assertNotEqual(campaign["status"], "COMPLETED")
+        # Rollback evidence is still sealed: the abort path is a full exit path.
+        self.assertIn("rollback.json", files)
+        self.assertIn("poststate.json", files)
+
+    def test_af10_swap_pressure_aborts_before_first_sample(self):
+        executor = FakeExecutor([self._receipt() for _ in range(5)])
+        with self._patch_meminfo(
+            {"MemAvailable": 8_000_000, "SwapTotal": 1_000_000, "SwapFree": 50_000}
+        ):
+            result = self._run(executor)
+        self.assertEqual(result.status, "ABORTED")
+        self.assertIn("RESOURCE_PRESSURE_ABORT", result.reason)
+        self.assertIn("swap", result.reason)
+        self.assertEqual(executor.calls, 0)
+
+    def test_af10_healthy_memory_lets_the_campaign_complete(self):
+        executor = FakeExecutor([self._receipt() for _ in range(5)])
+        with self._patch_meminfo(
+            {"MemAvailable": 8_000_000, "SwapTotal": 1_000_000, "SwapFree": 990_000}
+        ):
+            result = self._run(executor)
+        self.assertEqual(result.status, "COMPLETED")
+        self.assertEqual(result.verdict, "DEMONSTRATED")
+        self.assertEqual(executor.calls, 5)
+
+    def test_af10_unreadable_memory_fails_closed(self):
+        executor = FakeExecutor([self._receipt() for _ in range(5)])
+        with patch(
+            "core.experiment.observe_memory_pressure",
+            side_effect=OSError("meminfo unreadable"),
+        ):
+            result = self._run(executor)
+        self.assertEqual(result.status, "ABORTED")
+        self.assertEqual(result.verdict, "REFUTED")
+        self.assertIn("RESOURCE_PRESSURE_ABORT", result.reason)
+        self.assertIn("observation failed", result.reason)
+        self.assertEqual(executor.calls, 0)
 
 
 if __name__ == "__main__":
