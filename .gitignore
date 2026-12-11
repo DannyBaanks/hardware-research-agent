@@ -1,3 +1,4 @@
 __pycache__/
 *.pyc
 experiments/cpu-boost/cpubench
+/.isymcp-duet
