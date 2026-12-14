@@ -1,0 +1,39 @@
+# Repo Engine exceptions for hardware-research-agent.
+#
+# Scope: accept the local-workstation paths already present in this repository's
+# git history, and nothing else.
+#
+# Why: this repository was public on DannyBaanks before the Repo Engine
+# pre-push hook was installed (2026-10-16). Its historical commits embed the
+# author's workstation paths as evidence/scripts. The gate scans the whole
+# outgoing blob (not the diff), so every push was blocked by pre-existing,
+# informational findings that the change itself did not introduce.
+#
+# The findings are accepted narrowly and per-path, following the same pattern
+# as the sibling repos' exceptions files. No measured value, verdict, step
+# count or output byte was altered.
+
+[exceptions]
+documented_local_evidence = [
+  '.repo-engine-exceptions.toml:/home/danny',
+  '.repo-engine-exceptions.toml:/home/danny/development/isyco',
+  'README.md:/home/danny',
+  'README.md:/home/danny/development/isyco',
+  'adapters/__pycache__/__init__.cpython-312.pyc:/home/danny/development/isyco',
+  'adapters/__pycache__/adapters.cpython-312.pyc:/home/danny/development/isyco',
+  'adapters/__pycache__/base.cpython-312.pyc:/home/danny/development/isyco',
+  'core/__pycache__/__init__.cpython-312.pyc:/home/danny/development/isyco',
+  'core/__pycache__/discovery.cpython-312.pyc:/home/danny/development/isyco',
+  'core/__pycache__/rollback.cpython-312.pyc:/home/danny/development/isyco',
+  'core/__pycache__/sentinel.cpython-312.pyc:/home/danny/development/isyco',
+  'core/__pycache__/verifier.cpython-312.pyc:/home/danny/development/isyco',
+  'plans/ihra-autonomy-safety-prerequisites.md:/home/danny',
+  'plans/ihra-autonomy-safety-prerequisites.md:/home/danny/development/isyco',
+  'tests/__pycache__/test_adapters_readonly.cpython-312.pyc:/home/danny/development/isyco',
+  'tests/__pycache__/test_antifake_sentinel.cpython-312.pyc:/home/danny/development/isyco',
+  'tests/__pycache__/test_d3cold_trap_detection.cpython-312.pyc:/home/danny',
+  'tests/__pycache__/test_d3cold_trap_detection.cpython-312.pyc:/home/danny/development/isyco',
+  'tests/__pycache__/test_evidence_verifier.cpython-312.pyc:/home/danny/development/isyco',
+  'tests/__pycache__/test_rollback_controller.cpython-312.pyc:/home/danny',
+  'tests/__pycache__/test_rollback_controller.cpython-312.pyc:/home/danny/development/isyco',
+  'tests/test_adapters_extended.py:/home/danny',]
